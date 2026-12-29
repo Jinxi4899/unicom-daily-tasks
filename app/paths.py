@@ -24,6 +24,7 @@ def app_dir():
 
 
 def data_dir():
+    # CMF_DATA_DIR 为历史遗留变量名, 现泛指数据目录覆盖 (自检/隔离测试亦用此键)
     override = os.environ.get("CMF_DATA_DIR", "").strip()
     d = override or os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), APP_NAME)
     try:

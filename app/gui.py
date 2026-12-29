@@ -374,7 +374,6 @@ class App(tk.Tk):
         self._refresh_accounts()
         self._refresh_results()
         self._refresh_wins()
-        self._face_refresh()
 
         if self.settings.run_on_start:
             self.after(800, self.start_run)
@@ -537,7 +536,7 @@ class App(tk.Tk):
         wrap = tk.Frame(f, bg="#EEF2F6")
         wrap.pack(fill="both", expand=True, padx=10, pady=(0, 6))
 
-        # 11 个模块总开关
+        # 9 个有效模块总开关
         left = tk.Frame(wrap, bg="#EEF2F6")
         left.pack(side="left", fill="both", expand=True, anchor="n")
         for i, (key, label, hint) in enumerate(MODULE_SWITCHES):
@@ -568,8 +567,7 @@ class App(tk.Tk):
             return fr
 
         group("首页签到", [("run_grab_coupon", "抢话费券 (需 9点/17点58分 运行)")])
-        # 注: v1.2.1 已下线「权益超市-会员中心积分任务」, 原开关随之移除
-        group("权益超市", [("market_run_task", "做任务(浏览/分享)"),
+        group("权益超市", [("market_run_task", "做任务(浏览/积分)"),
                         ("market_run_draw", "抽奖"),
                         ("market_run_claim", "自动领奖")])
         group("区域专区", [("run_ah_friday", "安徽超级星期五抢红包")])
@@ -709,33 +707,6 @@ class App(tk.Tk):
         entry(p2, "attempt_count", "新疆抽奖次数:", 12, "默认 1")
         entry(p2, "ttxc_garbage_wait", "通通乡村等待秒:", 12, "默认 28")
 
-        # ---- 海岛逐浪 / 芒果 AI入戏 (v1.2.1 新增) ----
-        p2b = ttk.LabelFrame(wrap, text=" 联通云盘 · 海岛逐浪 / AI入戏（v1.2.1 新增） ")
-        p2b.pack(fill="x", pady=(0, 8))
-
-        r0 = tk.Frame(p2b, bg="#EEF2F6")
-        r0.pack(fill="x", padx=10, pady=(6, 2))
-        tk.Label(r0, text="本地人脸图:", font=FONT, bg="#EEF2F6").pack(side="left")
-        self.var_face = tk.StringVar(value="")
-        tk.Label(r0, textvariable=self.var_face, font=FONT_S, fg="#7F8C8D",
-                 bg="#EEF2F6", anchor="w", width=46).pack(side="left", padx=(8, 0))
-        tk.Button(r0, text="添加图片…", font=FONT_S, command=self._face_add).pack(side="left")
-        tk.Button(r0, text="清空", font=FONT_S, command=self._face_clear).pack(side="left", padx=6)
-
-        self.face_list = tk.Listbox(p2b, height=4, font=FONT_S, activestyle="none")
-        self.face_list.pack(fill="x", padx=10, pady=(2, 2))
-        tk.Label(p2b, text="不选则自动读取数据目录下的 face_images\\ ；支持 jpg/jpeg/png，"
-                           "多个文件会按随机顺序逐个尝试直到通过。",
-                 font=FONT_S, fg="#909497", bg="#EEF2F6", justify="left", anchor="w",
-                 wraplength=760).pack(fill="x", padx=10, pady=(0, 7))
-
-        p2c = ttk.LabelFrame(wrap, text=" 云盘 AI入戏 · 高级（可留空） ")
-        p2c.pack(fill="x", pady=(0, 8))
-        entry(p2c, "cmf_img_fid", "云盘人脸图 FID:", 34, "指定已上传云盘的图片 FID")
-        entry(p2c, "cmf_template_id", "模板 ID:", 34, "留空用内置默认")
-        entry(p2c, "cmf_target_id", "选角 targetId:", 34, "留空自动选第一个")
-        entry(p2c, "cmf_source", "活动入口:", 34, "留空用内置默认")
-
         p3 = ttk.LabelFrame(wrap, text=" 代理（可选） ")
         p3.pack(fill="x", pady=(0, 8))
         entry(p3, "proxy_api", "代理提取接口:", 52, "http/socks5 提取链接")
@@ -745,9 +716,7 @@ class App(tk.Tk):
         p4 = ttk.LabelFrame(wrap, text=" 其他 ")
         p4.pack(fill="x", pady=(0, 8))
         self.check_vars = {}
-        for key, label in (("hometown_enable", "云盘家乡打卡（内置素材，无需外链）"),
-                           ("cmf_del_cloud_photos", "AI入戏后清理网盘临时照片"),
-                           ("query_only", "查询模式（只查资产不执行任务）"),
+        for key, label in (("query_only", "查询模式（只查资产不执行任务）"),
                            ("run_on_start", "启动程序后自动运行一次")):
             v = tk.BooleanVar(value=bool(self.settings._d.get(key, True)))
             self.check_vars[key] = v
@@ -837,62 +806,17 @@ class App(tk.Tk):
     def _sms_login(self):
         """调起短信验证码登录对话框。
 
-        协议层来自 unicom_login_server.py（逆向官方 App 接口）；本界面只负责
+        协议层来自 lib/unicom_login_server.py（逆向官方 App 接口）；本界面只负责
         入口、后台线程调度与凭证导入。腾讯 JS 验证码在系统浏览器里完成。
         """
         ok, why = sms_login.available()
         if not ok:
             messagebox.showerror(APP_TITLE, why, parent=self)
             return
-        self.bus.emit("📱 打开手机号验证码登录（协议层复用 unicom_login_server.py）", "sys")
+        self.bus.emit("📱 打开手机号验证码登录（协议层复用 lib/unicom_login_server.py）", "sys")
         d = SmsLoginDialog(self, self.store, self.bus)
         self.wait_window(d)
         self._refresh_accounts()
-
-    # --------------------------------------------------------
-    # 人脸图 (海岛逐浪 / AI入戏, v1.2.1)
-    # --------------------------------------------------------
-    def _face_refresh(self):
-        """把当前人脸图清单画到列表和摘要标签上"""
-        paths_list = list(getattr(self.settings, "face_images", None) or [])
-        self.face_list.delete(0, "end")
-        for p in paths_list:
-            self.face_list.insert("end", p)
-        if paths_list:
-            self.var_face.set("已选 %d 张" % len(paths_list))
-        else:
-            self.var_face.set("未选（自动用 face_images 目录）")
-
-    def _face_add(self):
-        files = filedialog.askopenfilenames(
-            parent=self, title="选择人脸图片",
-            filetypes=[("图片", "*.jpg *.jpeg *.png"), ("所有文件", "*.*")])
-        if not files:
-            return
-        cur = list(getattr(self.settings, "face_images", None) or [])
-        added = 0
-        for f in files:
-            f = os.path.abspath(f)
-            if f not in cur:
-                cur.append(f)
-                added += 1
-        self.settings.face_images = cur
-        if self.settings.save()[0]:
-            self._face_refresh()
-            self.bus.emit("🖼 已添加 %d 张人脸图（共 %d 张）" % (added, len(cur)), "ok")
-        else:
-            self.bus.emit("❌ 人脸图保存失败", "error")
-
-    def _face_clear(self):
-        if not (getattr(self.settings, "face_images", None) or []):
-            return
-        if not messagebox.askyesno(APP_TITLE, "清空人脸图清单？\n（只清本程序记录，不删除图片文件）",
-                                   parent=self):
-            return
-        self.settings.face_images = []
-        self.settings.save()
-        self._face_refresh()
-        self.bus.emit("🖼 人脸图清单已清空，运行时将回退到 face_images 目录", "warn")
 
     # --------------------------------------------------------
     # 设置保存
@@ -922,7 +846,7 @@ class App(tk.Tk):
             enabled = [l for k, l, _h in MODULE_SWITCHES
                        if getattr(self.settings, k, True)]
             self.bus.emit("💾 设置已保存 · 启用 %d/%d 个模块: %s"
-                          % (len(enabled), len(MODULE_SWITCHES), "、".join(enabled)), "ok")
+                          % (len(enabled), len(MODULE_SWITCHES), "、".join(enabled) or "无"), "ok")
         else:
             self.bus.emit("❌ 设置保存失败: %s" % err, "error")
 

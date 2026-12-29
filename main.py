@@ -10,7 +10,9 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _ROOT)
+sys.path.insert(0, os.path.join(_ROOT, "lib"))  # L3 协议支撑层 (notify / unicom_login_server)
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -67,12 +69,12 @@ def selftest():
         s = Settings()
         s.pushplus_token = "TEST_TOKEN"
         s.schedule_times = "06:30,19:45"
-        s.enable_woread = True
+        s.enable_ttxc = False
         assert s.save()[0]
         s2 = Settings()
         assert s2.pushplus_token == "TEST_TOKEN"
         assert s2.schedule_times == "06:30,19:45"
-        assert s2.enable_woread is True
+        assert s2.enable_ttxc is False
         env = s2.as_env()
         assert env.get("PUSH_PLUS_TOKEN") == "TEST_TOKEN"
         assert env.get("UNICOM_TEST_MODE") == "0"
@@ -81,7 +83,7 @@ def selftest():
         # 还原
         s2.pushplus_token = ""
         s2.schedule_times = "07:00,20:00"
-        s2.enable_woread = False
+        s2.enable_ttxc = True
         s2.query_only = False
         s2.save()
     chk("配置读写 / 环境变量转换", t_settings)
@@ -98,9 +100,9 @@ def selftest():
         assert set(cfg["market_config"]) == {"run_task", "run_draw", "run_claim"}
         assert cfg["enable_notify"] in (True, False)
         assert cfg["refresh_device_id"] in (True, False)
-        # 11 模块 + enable_notify + refresh_device_id + sign/market/regional 三个子配置
+        # 9 模块 + enable_notify + refresh_device_id + sign/market/regional 三个子配置
         assert len(cfg) == len(MODULE_SWITCHES) + 5, len(cfg)
-    chk("globalConfig 结构转换 (11模块+子开关)", t_global_config)
+    chk("globalConfig 结构转换 (9模块+子开关)", t_global_config)
 
     # 3 账号存取
     def t_accounts():
@@ -227,18 +229,22 @@ def selftest():
     def t_core():
         from core import legacy
         assert legacy.SCRIPT_VERSION == "v1.2.1"
-        # v1.1.2 的 YPHD_SECRET_KEY 在 v1.2.1 已重命名为 HOMETOWN_LOTTERY_SECRET
-        assert legacy.HOMETOWN_LOTTERY_SECRET == "s8Hf3LqP9xN2vM5bR7tY1wZ4cA6eG0K"
         assert callable(legacy.UserService)
         for m in ("execute_daily_tasks", "ensure_login", "sign_task_main",
-                  "market_task", "ltyp_task", "queryRemain", "do_notify"):
+                  "market_task", "growth_task", "movie_task", "ltyp_task",
+                  "ttxc_energy_farm", "market_points_task", "sec_treasure_task",
+                  "queryRemain", "do_notify"):
             assert hasattr(legacy.UserService, m) or hasattr(legacy, m), m
         assert callable(legacy.cross_view_security_share_keys)
         assert callable(legacy._check_stop)
-        # v1.2.1 新增: 海岛逐浪 / AI入戏
-        assert hasattr(legacy, "ISLAND_LOCAL_IMAGES")
-        assert hasattr(legacy, "ISLAND_PRIZE_CACHE_PATH")
-        assert legacy.ISLAND_ACTIVITY_ID == "NDA="
+        assert hasattr(legacy, "CLOUD_TOKEN_TTL_HOURS")
+        assert hasattr(legacy, "WOSTORE_TASK_FAIL_LIMIT")
+        # 2026-12-24 首轮退役清理引入的负向断言；2026-12-29 二次精简后继续生效
+        for n in ("ltzf_task", "ttlxj_task", "aiting_task", "woread_task",
+                  "island_task", "hometown_task", "RETIRED_ACTIVITIES",
+                  "jfmall_task", "kcard_task", "customer_day_task",
+                  "market_watering_task"):
+            assert not hasattr(legacy.UserService, n) and not hasattr(legacy, n), n
     chk("核心模块导入 / 版本与签名常量", t_core)
 
     # 10 加解密 (pycryptodome)
@@ -286,37 +292,22 @@ def selftest():
         assert callable(notify.send)
     chk("汇总表格生成 / notify 模块", t_summary)
 
-    # 13 人脸图清单 → 环境变量 (v1.2.1 海岛逐浪/AI入戏)
-    def t_face_images():
-        from app.settings import Settings
+    # 13 退役配置清理 + 云盘 Token 缓存参数
+    def t_env_clean():
+        from app.settings import DEFAULT_SETTINGS, Settings
         s = Settings()
-        s.face_images = []
-        assert s.face_images == []
-        # 清空后不应再导出该键 (避免旧值残留)
-        assert "UNICOM_CMF_LOCAL_IMAGES" not in s.as_env()
-        s.face_images = r"C:\a\1.jpg"
-        assert s.face_images == [r"C:\a\1.jpg"]
-        assert s.as_env()["UNICOM_CMF_LOCAL_IMAGES"] == r"C:\a\1.jpg"
-        # 逗号/中文逗号分隔的字符串应被拆成列表
-        s.face_images = r"C:\a\1.jpg,D:\b\2.png"
-        assert s.face_images == [r"C:\a\1.jpg", r"D:\b\2.png"], s.face_images
-        assert s.as_env()["UNICOM_CMF_LOCAL_IMAGES"] == r"C:\a\1.jpg,D:\b\2.png"
-        s.face_images = "C:\\a\\1.jpg，D:\\b\\2.png"
-        assert s.face_images == [r"C:\a\1.jpg", r"D:\b\2.png"], s.face_images
-        s.face_images = []
-        assert s.as_env().get("UNICOM_CMF_DEL_CLOUD_PHOTOS") == "1"
-        s.cmf_del_cloud_photos = False
-        assert s.as_env()["UNICOM_CMF_DEL_CLOUD_PHOTOS"] == "0"
-        s.cmf_del_cloud_photos = True
-        # 持久化后应保持为列表
-        s.face_images = [r"C:\a\1.jpg"]
-        assert s.save()[0]
-        s2 = Settings()
-        assert isinstance(s2.face_images, list), type(s2.face_images)
-        assert s2.face_images == [r"C:\a\1.jpg"], s2.face_images
-        s2.face_images = []
-        s2.save()
-    chk("人脸图清单 列表/环境变量/持久化", t_face_images)
+        env = s.as_env()
+        assert env["UNICOM_CLOUD_TTL_HOURS"] == "12"
+        assert all(not k.startswith("UNICOM_CMF_") for k in env)
+        assert "UNICOM_HOMETOWN_ENABLE" not in env
+        for k in ("enable_ltzf", "enable_ttlxj", "enable_aiting", "enable_woread",
+                  "enable_jfmall", "enable_kcard", "enable_customer_day",
+                  "jfmall_run_claim", "jfmall_run_draw", "jfmall_run_points",
+                  "face_images", "cmf_img_fid", "cmf_template_id", "cmf_target_id",
+                  "cmf_source", "cmf_del_cloud_photos", "hometown_enable",
+                  "retired_v2_migrated"):
+            assert k not in DEFAULT_SETTINGS, k
+    chk("退役配置清理 / 云盘Token缓存参数", t_env_clean)
 
     print()
     print("=" * 50)

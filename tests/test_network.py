@@ -4,7 +4,7 @@ import os
 import sys
 import time
 
-_BASE = os.path.dirname(os.path.abspath(__file__))
+_BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 项目根 (tests/ 上一级)
 sys.path.insert(0, _BASE)
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -89,26 +89,11 @@ chk("安全管家 uca.wo116114.com", t_sec)
 
 # ---- 6 联通云盘 ----
 def t_cloud():
-    return probe("https://panservice.mail.wo.cn/h5/activitymobile/aiActor")
+    return probe("https://panservice.mail.wo.cn/")
 chk("联通云盘 panservice.mail.wo.cn", t_cloud)
 
 
-# ---- 7 芒果TV 渠道 ----
-def t_mgtv():
-    import requests
-    # v1.1.2 叫 YPHD_MGTV_BASE, v1.2.1 重命名为 ISLAND_MGTV_BASE (海岛逐浪)
-    base = getattr(legacy, "ISLAND_MGTV_BASE", None) or getattr(
-        legacy, "YPHD_MGTV_BASE", "https://mgcact.api.mgtv.com")
-    res = requests.get(base + "/api/cu/queryAvailableTimes",
-                       params={"ticket": "FAKE", "t": int(time.time() * 1000)},
-                       headers={"User-Agent": legacy.COMMON_CONSTANTS["UA"]},
-                       timeout=15, verify=False)
-    assert res.status_code in (200, 400, 401), res.status_code
-    return "HTTP %d" % res.status_code
-chk("芒果TV mgcact.api.mgtv.com", t_mgtv)
-
-
-# ---- 8 云手机 / 沃商店 ----
+# ---- 7 云手机 / 沃商店 ----
 def t_wostore():
     return probe("https://uphone.wostore.cn/")
 chk("沃云手机 uphone.wostore.cn", t_wostore)
@@ -120,13 +105,7 @@ def t_jf():
 chk("积分平台 m.jf.10010.com", t_jf)
 
 
-# ---- 10 联通阅读 ----
-def t_woread():
-    return probe("https://10010.woread.com.cn/")
-chk("联通阅读 10010.woread.com.cn", t_woread)
-
-
-# ---- 11 核心脚本的 RSA 登录公钥能用 ----
+# ---- 8 核心脚本的 RSA 登录公钥能用 ----
 def t_rsa():
     from Crypto.Cipher import PKCS1_v1_5
     from Crypto.PublicKey import RSA

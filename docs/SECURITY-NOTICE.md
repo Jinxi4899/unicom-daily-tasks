@@ -1,7 +1,7 @@
 # 安全与来源说明（上传 Git 前请阅读）
 
 > 本文件面向**仓库维护者**。若你只下载运行，请看 `README.md`。
-> 最后更新：2026-10-17
+> 最后更新：2026-12-29
 
 ## 一、本仓库不含任何真实凭证
 
@@ -34,12 +34,12 @@
 
 ## 三、⚠️ 源码来源与版权
 
-**`core/legacy.py` 与 `unicom_login_server.py` 不是本仓库原创**：
+**`core/legacy.py` 与 `lib/unicom_login_server.py` 不是本仓库原创**：
 
 - `core/legacy.py` = 中国联通自动化脚本 **v1.2.1**，取自第三方脚本库（`script.345yun.cn`）。
   其文件头自带免责声明，明确写明：脚本库**不审核**脚本内容，账号安全、
   数据泄露、设备故障、封号、财产损失等风险**由使用者自担**。
-- `unicom_login_server.py` = 移植自开源项目 `canxin121/china-unicom-rs`（2026-07）
+- `lib/unicom_login_server.py` = 移植自开源项目 `canxin121/china-unicom-rs`（2026-07）
   所逆向的官方 App 接口协议。
 
 **上传前请自行确认**：你是否有权再分发这些来源的代码。如需合规，
@@ -54,20 +54,23 @@
 2. **安全管家模块会改动联通侧真实配置**：增删账号的黑名单 / 通讯录 / 拦截规则
    （多为写死的测试数据，但确实会提交请求）。
 3. **明文 HTTP**：安徽超级星期五使用 `http://123.138.11.116:8080`。
-4. **AI入戏会上传图片**：联通云盘「海岛逐浪 / AI入戏」会把图片上传到
-   联通云盘（`panservice.mail.wo.cn`）与芒果接口（`mgcact.api.mgtv.com`）。
-   请只放愿意上传的图片。
-5. **公开仓库的连带影响**：一旦公开，任何人都可下载使用上述自动化能力。
 
-## 五、安全性核查结论（对 v1.2.1 内核）
+4. **公开仓库的连带影响**：一旦公开，任何人都可下载使用上述自动化能力。
 
-已复查整份内核（`core/legacy.py`）：
+## 五、安全性核查结论（对 2026-12-29 精简内核 `core/legacy.py`）
+
+已复查整份内核：
 
 - 危险构造 **0 命中**：`exec(` / `eval(` / `subprocess` / `os.system` /
   `os.popen` / `__import__` / `pickle` / `compile(`（唯一 `compile(` 是 `re.compile`）。
-- **212 个 URL 字面量 / 32 个唯一主机**，全部为联通系（`*.10010.com`、
-  `*.wo.cn`、`*.wostore.cn`）与合作方（`*.mgtv.com`、`linktech.hk`）域名。
-- 脚本库域名（`345yun`）**只出现在文件头注释里**，无任何回传请求。
+- **168 个 URL 字面量 / 26 个唯一主机**（退役活动清理后较旧版 212/32 减少）；绝大多数为
+  联通系（`*.10010.com`、`*.wo.cn`、`*.wostore.cn`）与合作方（`servicewechat.com`、
+  `weixin.linktech.hk`、`ims.wo116114.com` 等）域名。
+- **需特别披露的非联通外联（2 处）**：
+  1. `core/legacy.py:4306` 设备 ID 生成会请求第三方 Gitee 原始文件
+     `https://gitee.com/kele2233/genxin/raw/master/ydid.json`；
+  2. 安徽超级星期五仍使用明文 HTTP `http://123.138.11.116:8080`（见第四节第 3 条）。
+- 脚本库域名（`345yun`）**只出现在文档/注释里**，无任何回传请求。
 
 ## 六、仓库内出现的手机号说明
 
@@ -112,9 +115,9 @@ Select-String -Path *.py,*.md,*.txt -Pattern "chinaUnicomCookie=`"[0-9a-f]{50,}"
 - `打包EXE.bat` 优先使用本机 `%LOCALAPPDATA%\Programs\Python\Python312\python.exe`，
   找不到则回退 `python`。
 
-**实测**：把整个目录复制到另一路径（`%TEMP%\git_sim_test`）并指定全新的空数据目录后，
-`main.py --selftest` 13/13、`test_gui.py` 14/14、`test_sms_login.py` 23/23、
-`verify_patch.py` 39/39、`probe_ttlxj.py` 23/23 —— 全部通过。
+**实测**（2026-12-29 精简版，全量离线自检）：
+`main.py --selftest` 13/13、`verify_patch.py` 61/61、`test_gui.py` 14/14、
+`test_sms_login.py` 23/23，全部通过；此前亦验证过复制到全新空数据目录可独立运行。
 
 **他人电脑的前置条件**：
 

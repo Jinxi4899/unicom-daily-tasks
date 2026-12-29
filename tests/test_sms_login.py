@@ -14,7 +14,7 @@
 
 运行：
     cd /d <项目目录>
-    python -X utf8 test_sms_login.py
+    python -X utf8 tests/test_sms_login.py
 """
 import io
 import json
@@ -29,8 +29,9 @@ import urllib.request
 
 SERVER_MODULE_NAME = "unicom_login_server"   # 协议层模块名（单测直引，便于断言）
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 项目根 (tests/ 上一级)
 sys.path.insert(0, _HERE)
+sys.path.insert(0, os.path.join(_HERE, "lib"))
 
 # ⚠️ 独立沙箱：不放 %TEMP% 根目录（那里残留的 inspect.py 会遮蔽标准库，见契约 §1.F5）
 SANDBOX = os.path.join(_HERE, "build", "_sms_login_test_sandbox")
@@ -132,7 +133,7 @@ def t_paths_redirect():
     #   (a) 如实**登记**该内联写路径确实存在且位置固定（不隐藏事实）；
     #   (b) 用**行为层**证据证明打包后仍不丢凭证 —— 真跑一次协议层写盘，
     #       断言 4 个文件全部落在数据目录、项目根不留新副本（见下面的实测段）。
-    src = open(os.path.join(_HERE, "unicom_login_server.py"), encoding="utf-8").read()
+    src = open(os.path.join(_HERE, "lib", "unicom_login_server.py"), encoding="utf-8").read()
     const_def = re.compile(r"^\s*[A-Z_]+\s*=\s*os\.path\.join\(BASE")
     inline = [l.strip() for l in src.split("\n")
               if "os.path.join(BASE" in l and not const_def.match(l)]

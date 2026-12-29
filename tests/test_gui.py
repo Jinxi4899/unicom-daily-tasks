@@ -5,8 +5,9 @@ import sys
 import threading
 
 # 必须在导入 app.* 之前设置独立数据目录 (paths 在模块级就解析好了路径)
-_BASE = os.path.dirname(os.path.abspath(__file__))
+_BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 项目根 (tests/ 上一级)
 sys.path.insert(0, _BASE)
+sys.path.insert(0, os.path.join(_BASE, "lib"))
 _TMP = os.path.join(os.environ.get("APPDATA") or _BASE, "UnicomAllIn1", "_guitest")
 os.environ["CMF_DATA_DIR"] = _TMP
 os.makedirs(_TMP, exist_ok=True)
@@ -114,20 +115,19 @@ def t_switches():
     # 全关再全开
     for _key, _l, _h in MODULE_SWITCHES:
         app.switch_vars[_key].set(False)
-    app.switch_vars["enable_woread"].set(True)
+    app.switch_vars["enable_ttxc"].set(True)
     app.switch_vars["run_grab_coupon"].set(True)
     app.switch_vars["market_run_draw"].set(False)
     app.save_settings()
     s = Settings()
     cfg = s.as_global_config()
-    assert cfg["enable_woread"] is True
+    assert cfg["enable_ttxc"] is True
     assert cfg["enable_sign"] is False
     assert cfg["sign_config"]["run_grab_coupon"] is True
     assert cfg["market_config"]["run_draw"] is False
     # 还原为全部默认
     for _key, _l, _h in MODULE_SWITCHES:
         app.switch_vars[_key].set(True)
-    app.switch_vars["enable_woread"].set(False)
     app.switch_vars["run_grab_coupon"].set(False)
     app.switch_vars["market_run_draw"].set(True)
     app.save_settings()
@@ -256,55 +256,17 @@ def t_core_version():
 chk("内核版本动态读取 (非硬编码)", t_core_version)
 
 
-# ---- 14 人脸图选择入口 (v1.2.1 新增) ----
-def t_face():
-    from app.settings import Settings
-    app.nb.select(5)          # 设置页
-    app.update()
-    # 清单控件必须已构建
-    assert hasattr(app, "face_list") and hasattr(app, "var_face")
-    app.settings.face_images = []
-    app.settings.save()
-    app._face_refresh()
-    assert "未选" in app.var_face.get(), app.var_face.get()
-    assert app.face_list.size() == 0
-    # 模拟"添加图片"选中两个文件 (绕过文件对话框)
-    import tempfile
-    tmp = tempfile.gettempdir()
-    p1 = os.path.join(tmp, "_uni_face1.jpg")
-    p2 = os.path.join(tmp, "_uni_face2.png")
-    for p in (p1, p2):
-        with open(p, "wb") as f:
-            f.write(b"\xff\xd8\xff\xe0" + b"0" * 64)
-    picked = [p1, p2]
-    import app.gui as _g
-    _orig = _g.filedialog.askopenfilenames
-    _g.filedialog.askopenfilenames = lambda **kw: tuple(picked)
-    try:
-        app._face_add()
-    finally:
-        _g.filedialog.askopenfilenames = _orig
-    assert app.face_list.size() == 2, app.face_list.size()
-    assert "已选 2 张" in app.var_face.get(), app.var_face.get()
-    # 持久化 + 去重 (重复添加不应翻倍)
-    assert Settings().face_images == picked, Settings().face_images
-    _g.filedialog.askopenfilenames = lambda **kw: tuple(picked)
-    try:
-        app._face_add()
-    finally:
-        _g.filedialog.askopenfilenames = _orig
-    assert app.face_list.size() == 2, "重复添加应去重"
-    # 清空
-    _g.messagebox.askyesno = lambda *a, **k: True
-    app._face_clear()
-    assert app.face_list.size() == 0
-    assert Settings().face_images == []
-    for p in (p1, p2):
-        try:
-            os.unlink(p)
-        except Exception:
-            pass
-chk("人脸图选择入口 / 去重 / 持久化 / 清空", t_face)
+# ---- 14 退役配置已彻底移除 ----
+def t_retired_removed():
+    from app.settings import DEFAULT_SETTINGS, MODULE_SWITCHES
+    keys = {k for k, _l, _h in MODULE_SWITCHES}
+    assert len(keys) == 9, keys
+    for k in ("enable_ltzf", "enable_ttlxj", "enable_aiting", "enable_woread",
+              "enable_jfmall", "enable_kcard", "enable_customer_day",
+              "face_images", "cmf_img_fid", "cmf_del_cloud_photos", "hometown_enable"):
+        assert k not in DEFAULT_SETTINGS, k
+    assert not hasattr(app, "face_list")
+chk("退役配置与界面已彻底移除", t_retired_removed)
 
 app.destroy()
 

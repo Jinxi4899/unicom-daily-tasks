@@ -3,35 +3,30 @@
 import copy
 import json
 import os
-import time
 import uuid
 
 from . import paths
 
-# ---- 11 个功能模块总开关 (对应 v1.2.1 的 globalConfig) ----
+# ---- 9 个有效功能模块总开关 (对应 core/legacy.py 的 globalConfig) ----
 MODULE_SWITCHES = [
-    ("enable_sign",     "首页签到",   "六宫格转盘/连签/月签礼包"),
-    ("enable_ltzf",     "联通祝福",   "星座配对/大转盘/盲盒抽奖"),
-    ("enable_ttlxj",    "天天领现金", "每日打卡/抽奖"),
-    ("enable_ttxc",     "通通乡村",   "农场种植/新手引导/任务"),
-    ("enable_market",   "权益超市",   "做任务/积分抽奖/自动领奖"),
-    ("enable_woread",   "联通阅读",   "自动读书/心跳/抽奖(默认关)"),
-    ("enable_aiting",   "联通爱听",   "JF积分签到/模拟阅读"),
-    ("enable_security", "安全管家",   "日常任务/安全分"),
-    ("enable_ltyp",     "联通云盘",   "海岛逐浪/芒果AI入戏/家乡打卡"),
-    ("enable_wostore",  "沃云手机",   "签到/积分抽奖/积分兑换"),
+    ("enable_sign",     "首页签到",   "六宫格转盘/连签/月签礼包/任务中心"),
+    ("enable_ttxc",     "通通乡村",   "农场种植/新手引导/任务/能量农场"),
+    ("enable_market",   "权益超市",   "做任务/积分任务/抽奖/领奖"),
+    ("enable_growth",   "个人成长季", "云盘 AI 任务/抽奖"),
+    ("enable_movie",    "电影活动",   "云盘电影转存/抽奖"),
+    ("enable_security", "安全管家",   "日常任务/安全分/宝藏"),
+    ("enable_ltyp",     "联通云盘",   "云盘Token缓存/重复文件清理"),
+    ("enable_wostore",  "沃云手机",   "签到/积分签到/积分抽奖"),
     ("enable_regional", "区域专区",   "安徽超级星期五/辽宁/新疆/河南/云南"),
 ]
 
 DEFAULT_SETTINGS = {
     # --- 模块总开关 ---
     "enable_sign": True,
-    "enable_ltzf": True,
-    "enable_ttlxj": True,
     "enable_ttxc": True,
     "enable_market": True,
-    "enable_woread": False,      # 原脚本默认关闭
-    "enable_aiting": True,
+    "enable_growth": True,
+    "enable_movie": True,
     "enable_security": True,
     "enable_ltyp": True,
     "enable_wostore": True,
@@ -41,7 +36,6 @@ DEFAULT_SETTINGS = {
     # --- 签到区子开关 ---
     "run_grab_coupon": False,    # 抢话费券 (需配 9/17点58分 定时)
     # --- 权益超市子开关 ---
-    # 注: v1.2.1 已下线「会员中心积分任务」, 原 run_member_center 开关随之移除
     "market_run_task": True,
     "market_run_draw": True,
     "market_run_claim": True,
@@ -61,18 +55,9 @@ DEFAULT_SETTINGS = {
     "grab_amount": "5",          # UNICOM_GRAB_AMOUNT
     "ah_friday_amount": "",      # UNICOM_AH_FRIDAY_AMOUNT
     "attempt_count": "1",        # UNICOM_ATTEMPT_COUNT (新疆抽奖尝试次数)
-    "hometown_enable": True,     # UNICOM_HOMETOWN_ENABLE
     "ttxc_garbage_wait": "28",
+    "cloud_ttl_hours": "12",     # UNICOM_CLOUD_TTL_HOURS (云盘Token缓存有效期)
     "token_cache_dir": "",       # 留空 = 默认数据目录
-
-    # --- 海岛逐浪 / 芒果 AI入戏 (v1.2.1 新增) ---
-    "face_images": [],           # 本地上传的人脸图路径列表 (绝对路径) → UNICOM_CMF_LOCAL_IMAGES
-    "cmf_img_fid": "",           # UNICOM_CMF_IMG_FID (云盘人脸图 FID)
-    "cmf_template_id": "",       # UNICOM_CMF_TEMPLATE_ID
-    "cmf_target_id": "",         # UNICOM_CMF_TARGET_ID
-    "cmf_source": "",            # UNICOM_CMF_SOURCE
-    "cmf_del_cloud_photos": True,  # UNICOM_CMF_DEL_CLOUD_PHOTOS
-    "cloud_ttl_hours": "12",     # UNICOM_CLOUD_TTL_HOURS
 
     # --- 定时 ---
     "schedule_enabled": True,
@@ -155,20 +140,11 @@ class Settings(object):
             "UNICOM_GRAB_AMOUNT": s["grab_amount"] or "5",
             "UNICOM_AH_FRIDAY_AMOUNT": s["ah_friday_amount"],
             "UNICOM_ATTEMPT_COUNT": s["attempt_count"] or "1",
-            "UNICOM_HOMETOWN_ENABLE": "1" if s["hometown_enable"] else "0",
             "UNICOM_TTXC_GARBAGE_WAIT": s["ttxc_garbage_wait"] or "28",
+            "UNICOM_CLOUD_TTL_HOURS": s["cloud_ttl_hours"] or "12",
             "UNICOM_TEST_MODE": "query" if s["query_only"] else "0",
             "PUSH_PLUS_TOKEN": s["pushplus_token"],
             "PUSH_PLUS_TOPIC": s["pushplus_topic"],
-            # --- 海岛逐浪 / 芒果 AI入戏 (v1.2.1) ---
-            # 人脸图清单: 以逗号拼接的绝对路径列表; 核心脚本按 "," 切分并逐个校验存在性
-            "UNICOM_CMF_LOCAL_IMAGES": ",".join(s.get("face_images") or []),
-            "UNICOM_CMF_IMG_FID": s["cmf_img_fid"],
-            "UNICOM_CMF_TEMPLATE_ID": s["cmf_template_id"],
-            "UNICOM_CMF_TARGET_ID": s["cmf_target_id"],
-            "UNICOM_CMF_SOURCE": s["cmf_source"],
-            "UNICOM_CMF_DEL_CLOUD_PHOTOS": "1" if s["cmf_del_cloud_photos"] else "0",
-            "UNICOM_CLOUD_TTL_HOURS": s["cloud_ttl_hours"] or "12",
         }
         return {k: v for k, v in env.items() if v not in ("", None)}
 
@@ -180,7 +156,6 @@ class Settings(object):
         cfg["enable_notify"] = bool(s["enable_notify"])
         cfg["refresh_device_id"] = bool(s["refresh_device_id"])
         cfg["sign_config"] = {"run_grab_coupon": bool(s["run_grab_coupon"])}
-        # v1.2.1 的 market_config 只有 3 个键 (会员中心任务已下线)
         cfg["market_config"] = {
             "run_task": bool(s["market_run_task"]),
             "run_draw": bool(s["market_run_draw"]),

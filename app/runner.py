@@ -26,7 +26,7 @@ def sync_env(settings, store):
     else:
         os.environ.pop("chinaUnicomCookie", None)
     # 清掉本程序上一次写入、这次已不再提供的键, 否则旧值会残留
-    # (例如用户清空了人脸图清单, 但 os.environ 里还留着上一轮的路径)
+    # (例如用户清空了代理地址, 但 os.environ 里还留着上一轮的值)
     for k in [k for k in os.environ if k.startswith("UNICOM_") or k == "PUSH_PLUS_TOKEN"
               or k == "PUSH_PLUS_TOPIC" or k == "chinaUnicomCookie"]:
         if k not in env:
@@ -52,21 +52,6 @@ def apply_config(legacy, settings, stop_event):
     try:
         from . import paths
         legacy.UNICOM_TOKEN_CACHE_PATH = paths.TOKEN_CACHE_FILE
-        # v1.2.1 新增: 中奖缓存 + 家乡打卡上传素材 (运行时会写入, 必须持久化)
-        legacy.ISLAND_PRIZE_CACHE_PATH = paths.dat("prize_cache.json")
-        legacy.HOMETOWN_MATERIAL_PATH = paths.dat("hometown_material.jpg")
-        # 人脸图清单: 界面已选 → 用界面的; 否则回落到数据目录下的 face_images/
-        face_dir = paths.dat("face_images")
-        chosen = [p for p in (getattr(settings, "face_images", None) or [])
-                  if os.path.exists(p)]
-        if chosen:
-            legacy.ISLAND_LOCAL_IMAGES = chosen
-        elif os.path.isdir(face_dir):
-            legacy.ISLAND_LOCAL_IMAGES = sorted(
-                os.path.join(face_dir, f) for f in os.listdir(face_dir)
-                if f.lower().endswith((".jpg", ".jpeg", ".png")))
-        else:
-            legacy.ISLAND_LOCAL_IMAGES = []
     except Exception:
         traceback.print_exc()
     legacy.STOP_EVENT = stop_event

@@ -2,7 +2,7 @@
 """手机号 + 短信验证码登录 —— 图形界面装配层.
 
 本模块**不重新实现**登录协议。协议层（逆向自官方 App 接口）已存在于
-``unicom_login_server.py``，其 ``api_send_sms`` / ``api_validate_captcha`` /
+``lib/unicom_login_server.py``，其 ``api_send_sms`` / ``api_validate_captcha`` /
 ``api_login`` / ``Ctx`` / ``PAGE`` / ``Handler`` 均为模块级符号，文件底部有
 ``if __name__ == "__main__"`` 守卫，import 不会启动服务。
 
@@ -18,14 +18,14 @@
    的既有做法一致：**装配层赋值，不改协议实现本身**。内联那处没有可赋值的常量，
    改由 :func:`redirect_cookie_line_write` 在**协议模块自己的命名空间**里包装
    ``open`` 拦截 —— 同样**协议源码零改动**
-   （``unicom_login_server.py`` 本轮 sha256
+   （``lib/unicom_login_server.py`` 本轮 sha256
    ``EB28645C86CFB25B7585A20C3FB6A4F6464AF67571C58A59C8EC7D0A352BDA8C``）。
 
    注意纪律冲突（如实登记）：契约 ``REQ-UNICOM-SMSLOGIN`` §4.G3 的 checker C7
    是**文本层**判据（要求协议源码「无内联 BASE 写路径」且「存在模块级常量
-   ``COOKIE_LINE``」）。这与 t9 的 outOfScope（禁止改 ``unicom_login_server.py``）
+   ``COOKIE_LINE``」）。这与 t9 的 outOfScope（禁止改 ``lib/unicom_login_server.py``）
    不能同时满足，故本轮**不改协议源码**，改用**行为层**证据证明打包后不丢凭证
-   （见 ``test_sms_login.py`` 的「路径重定向」项）。
+   （见 ``tests/test_sms_login.py`` 的「路径重定向」项）。
 
 2. **本地网页承载腾讯验证码**：腾讯 TJCaptcha 是 JS 组件，tkinter 无法承载。
    这里在**后台守护线程**里起 ``HTTPServer`` 绑 ``127.0.0.1``，用 ``webbrowser``
@@ -42,7 +42,7 @@
    本层自己的输出一律经过 :func:`mask` 掩码（只留首 3 位）。
 
 4. **离线可测的纯逻辑**：手机号/验证码格式校验、凭证解析、去重导入、
-   错误分支文案 —— 全部是不触网的纯函数，``test_sms_login.py`` 直接覆盖。
+   错误分支文案 —— 全部是不触网的纯函数，``tests/test_sms_login.py`` 直接覆盖。
 
 诚实性：本模块只能证明「代码路径 + 离线单测 + UI 可构建 + exe 可启动」。
 **真实联通侧端到端未验证 —— 需要真手机收码 + 人工完成腾讯验证码。**
